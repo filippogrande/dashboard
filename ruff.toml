@@ -1,0 +1,29 @@
+# Ruff config per Dashboard
+#
+# Policy: il gate blocca il set core deterministico di ruff (E4, E7, E9, F),
+# cioe' errori veri (import rotti, nomi non definiti, codice irraggiungibile,
+# import e f-string inutilizzati). Non si usa ALL: sul codice preesistente
+# produrrebbe centinaia di rilievi di stile (Q000, ANN, D, CPY...) che
+# richiederebbero di riscrivere l'applicazione, escluso dalla migrazione.
+#
+# Le eccezioni sono per-file e riguardano SOLO codice preesistente, elencate
+# da un run reale di ruff. Un nuovo file resta coperto da tutte le regole.
+
+target-version = "py311"
+
+[lint]
+select = ["E4", "E7", "E9", "F"]
+
+[lint.per-file-ignores]
+"app.py" = [
+  "E402",  # import dei moduli locali dopo app = Flask(...)
+  "F401",  # import rimasti dal refactor (json, subprocess, uuid, ...)
+  "F841",  # monitor_key assegnata e non usata
+]
+"docker_utils.py" = [
+  "E741",  # variabile ambigua `l` nei comprehension
+  "F401",  # import os non usato
+  "F541",  # f-string senza placeholder
+]
+"services.py" = ["F401"]        # import shutil non usato
+"gunicorn_config.py" = ["F401"]  # import multiprocessing non usato
