@@ -1,0 +1,94 @@
+# Check dell'immagine della singola PR. Il tag pr-N e' isolato: non tocca latest.
+#
+# Divisione dei ruoli:
+#  - gate deterministici (ruff, bandit, gitleaks, trivy) -> BLOCCANO
+#  - review LLM -> CONSIGLIA: e' aggirabile con prompt injection nel diff e non
+#    e' deterministico, quindi non puo' decidere lui se una PR passa.
+# Le action seguono @main: le PR su ci-templates non passano a caso e le action
+# cambiano spesso, quindi il pin a SHA costava manutenzione senza guadagno
+# reale in una LAN dove l'unico che scrive sui repo e' Filippo.
+name: CI (PR)
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint, security e test
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/python-check@main
+        with:
+          lint-paths: app.py services.py jobs.py docker_utils.py kuma.py gunicorn_config.py
+          # Target espliciti: `-r .` includerebbe il .venv creato dall'action.
+          # -s esclude SOLO i tre test che scattano su codice preesistente:
+          #  B104 bind 0.0.0.0 (voluto, e' un container)
+          #  B501 verify=False (certificati self-signed della LAN)
+          #  B608 SQL costruito da nomi di colonna fissi (jobs.py)
+          bandit-targets: "-s B104,B501,B608 app.py services.py jobs.py docker_utils.py kuma.py gunicorn_config.py"
+          # Il repo non ha suite di test: pytest senza test esce 5 e bloccherebbe.
+          test-command: ""
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Secrets scan (gitleaks)
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/secrets-scan@main
+
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Security scan (trivy)
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/security-scan@main
+        with:
+          # Misconfig escluso: DS-0002 (Dockerfile senza USER non-root) e'
+          # debito preesistente e il Dockerfile non si tocca in questa
+          # migrazione. Tracciato in una task; qui restano attivi vuln+secret.
+          scanners: vuln,secret
+
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # continue-on-error: un guasto tecnico della review (chiave assente,
+      # quota, endpoint giu') non deve fermare la pipeline. Se la review non
+      # gira, il merge lo decide comunque una persona guardando i gate verdi.
+      - name: Review bug (consiglia soltanto)
+        continue-on-error: true
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/llm-review@main
+        with:
+          profile: bugs
+          scope: diff
+          fail-on: none
+          gateway-key: ${{ secrets.OPENCODE_API_KEY }}
+
+      - name: Review sicurezza (consiglia soltanto)
+        continue-on-error: true
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/llm-review@main
+        with:
+          profile: security
+          exposure: lan
+          scope: diff
+          fail-on: none
+          gateway-key: ${{ secrets.OPENCODE_API_KEY }}
+
+  image:
+    runs-on: ubuntu-latest
+    needs: check
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build e push tag pr-N + sha
+        uses: http://10.0.0.5:8300/Filippo/ci-templates/docker-build-push@main
+        with:
+          image: filippogrande/dashboard
+          tags: "pr-${{ github.event.pull_request.number }},sha"
+          username: ${{ secrets.DOCKERHUB_USER }}
+          token: ${{ secrets.DOCKERHUB_TOKEN }}
