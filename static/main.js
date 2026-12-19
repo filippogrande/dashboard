@@ -5,6 +5,8 @@ const iconMap = {
   server: '🖥️'
 }
 
+let allServices = []
+
 async function fetchServices(){
   const res = await fetch('/api/services')
   return res.json()
@@ -89,6 +91,26 @@ function render(services){
     card.appendChild(right)
     grid.appendChild(card)
   })
+  if (services.length === 0){
+    const empty = document.createElement('div')
+    empty.className = 'empty-state'
+    empty.textContent = 'Nessun servizio trovato'
+    grid.appendChild(empty)
+  }
+}
+
+function filterServices(query){
+  const tokens = query.toLowerCase().trim().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return allServices
+  return allServices.filter(s => {
+    const name = (s.name || '').toLowerCase()
+    return tokens.every(t => name.includes(t))
+  })
+}
+
+function renderFiltered(){
+  const input = document.getElementById('searchInput')
+  render(filterServices(input ? input.value : ''))
 }
 
 async function action(name, url){
@@ -185,8 +207,8 @@ async function runAllWithConfirm(apiUrl, actionLabel){
 }
 
 async function refresh(){
-  const services = await fetchServices()
-  render(services)
+  allServices = await fetchServices()
+  renderFiltered()
 }
 
 document.getElementById('startAll').onclick = async () => { await runAllWithConfirm('/api/start_all', 'start') }
@@ -215,6 +237,18 @@ function initTheme(){
     localStorage.setItem('hs_theme', next)
     applyTheme(next)
   }
+}
+
+// Ricerca nell'header: filtra le card per nome mentre si digita
+const searchInput = document.getElementById('searchInput')
+if (searchInput){
+  searchInput.addEventListener('input', renderFiltered)
+  searchInput.addEventListener('keydown', (e)=>{
+    if (e.key === 'Escape'){
+      searchInput.value = ''
+      renderFiltered()
+    }
+  })
 }
 
 initTheme()
