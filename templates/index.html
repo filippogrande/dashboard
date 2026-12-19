@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Homeserver Dashboard</title>
     <link rel="stylesheet" href="/static/tailwind.css?v=1" />
-    <link rel="stylesheet" href="/static/styles.css?v=4" />
+    <link rel="stylesheet" href="/static/styles.css?v=5" />
   </head>
   <body class="antialiased">
     <div class="max-w-6xl mx-auto p-6">
@@ -26,7 +26,14 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-3 header-actions">
+          <input
+            id="searchInput"
+            type="search"
+            placeholder="Cerca servizio..."
+            aria-label="Cerca servizi"
+            autocomplete="off"
+          />
           <button
             id="refreshBtn"
             class="px-3 py-1 bg-slate-200 dark:bg-slate-700 text-slate-800 dark:text-slate-100 rounded-md shadow-sm hover:scale-105 transition"
@@ -63,6 +70,6 @@
       </main>
     </div>
 
-    <script src="/static/main.js?v=4"></script>
+    <script src="/static/main.js?v=5"></script>
   </body>
 </html>
